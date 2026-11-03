@@ -23,3 +23,7 @@ This private repository contains controlled-access participant-level mPower audi
 Source tables: [Voice Activity](https://www.synapse.org/Synapse:syn5511444/tables/) and [Demographics Survey](https://www.synapse.org/Synapse:syn5511429/tables/).
 
 These data were contributed by users of the Parkinson mPower mobile application as part of the mPower study developed by Sage Bionetworks and described in Synapse [doi:10.7303/syn4993293](https://doi.org/10.7303/syn4993293).
+
+## Download automation
+
+See [synapse_automation](synapse_automation/README.md) for the reusable API downloader, setup, authentication, and the distinction between the scripts and the signed-in browser workflow used for these batches.
