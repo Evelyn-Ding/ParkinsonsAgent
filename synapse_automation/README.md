@@ -48,6 +48,6 @@ Preview first. Renaming preserves audio bytes; it is not transcoding. Rerun the 
 2. The first 10 returned participants each had both labels. Their demographics were retrieved from `syn5511429` by exact healthCode lookup.
 3. For the selected participant, 350 relevant voice rows were read in chronological order. After rows were matched locally to the most recent unused before row on the same displayed date with a positive gap of at most 180 minutes.
 4. Only the 120 main audio files in the resulting 60 pairs were clicked through the signed-in Synapse browser UI. Missing downloads were retried, files were renamed without changing their bytes, and hashes and decoding were checked.
-5. The exact selection, IDs, filenames, and hashes are in the data folder's `pair_manifest.json`. SQL and the pairing procedure are documented in `exploratory_analysis/analysis.html`; acoustic extraction code is alongside the results.
+5. The exact selection, IDs, filenames, and hashes are in the data folder's `exploratory_analysis/pair_manifest.json`. SQL and the pairing procedure are documented in `methdology_for_selecting_patients.html`; acoustic extraction code is alongside the results.
 
 No browser cookies, session tokens, or stored credentials are included. Synapse access terms and the researcher's approved intended data use still apply.

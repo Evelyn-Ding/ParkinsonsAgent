@@ -65,7 +65,7 @@ def summarize(pairs):
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--output',type=Path,required=True);args=ap.parse_args();args.output.mkdir(parents=True,exist_ok=True)
-    root=Path.home()/'Downloads/mpower_voice_medication_1_participant'
+    root=Path(__file__).resolve().parent
     manifest=json.loads((root/'pair_manifest.json').read_text())
     # Sanity check the pitch estimator against a known tone before real data.
     synthetic=.1*np.sin(2*np.pi*150*np.arange(3*44100)/44100)

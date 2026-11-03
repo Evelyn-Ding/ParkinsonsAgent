@@ -12,7 +12,7 @@ subprocess.check_output=fonts
 try:import matplotlib.pyplot as plt
 finally:subprocess.check_output=old
 
-root=Path('/Users/evelyn/Downloads/mpower_voice_medication_1_participant/exploratory_analysis')
+root=Path(__file__).resolve().parent
 d=json.loads((root/'paired_voice_features.json').read_text())
 features=[('pitch_hz','Estimated pitch','Hz'),('pitch_iqr_st','Pitch variability','semitones'),('rms_dbfs','Recorded level','dB'),('hnr_db','Harmonic-to-noise ratio','dB'),('centroid_hz','Spectral centroid','Hz'),('flatness','Spectral flatness','ratio')]
 plt.rcParams.update({'font.size':11,'axes.spines.top':False,'axes.spines.right':False})
@@ -39,6 +39,6 @@ handles,labels=axes.flat[0].get_legend_handles_labels()
 # Legend is written in the footer to leave room for the panel axes.
 fig.suptitle('How did the voice measurements change after medication?\nOne participant · 60 same-day pairs · positive = higher after',fontsize=16,weight='bold')
 fig.supxlabel('Dashed line = no change · orange line = median · shading = middle 50% of observed changes (not uncertainty).\nAll 60 pairs retained, including quality flags. Recorded level is uncalibrated; pitch is tracker-dependent. Associations, not clinical improvement.',fontsize=10)
-fig.savefig('/private/tmp/paired_change_distributions.png',dpi=170)
+fig.savefig(root/'paired_change_distributions.png',dpi=170)
 plt.close(fig)
 print('Saved paired-change distribution figure')

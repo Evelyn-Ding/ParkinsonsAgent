@@ -2,8 +2,8 @@ from pathlib import Path
 import json, subprocess, tempfile
 import numpy as np
 import parselmouth
-root=Path.home()/'Downloads/mpower_voice_medication_1_participant'
-out=Path('/private/tmp/mpower_patient_analysis')
+root=Path(__file__).resolve().parent
+out=Path(__file__).resolve().parent
 d=json.loads((out/'paired_voice_features.json').read_text())
 for i,p in enumerate(d['pairs'],1):
     for role in ['before','after']:
