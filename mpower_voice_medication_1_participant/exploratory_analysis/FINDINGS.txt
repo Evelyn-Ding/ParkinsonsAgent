@@ -1,0 +1,13 @@
+Descriptive findings: one participant, 60 pairs, 120 unique recordings.
+
+Recorded level: median paired after-minus-before +3.325 dB; 46/60 increases. <=2h subset +3.204 dB (33 pairs); no-quality-flags subset +3.128 dB (44 pairs). This is dBFS, not calibrated physical loudness.
+
+Median pitch: main +20.633 Hz (46/60 increases); 90 Hz pitch-floor sensitivity +14.386 Hz (46/60). No-flags main +16.236 Hz. Pitch tracking uncertainty prevents treating the magnitude as ground truth.
+
+Pitch IQR: main -0.619 semitones, no-flags -0.145 and <=2h -0.125. Weak setting/quality-sensitive pattern; not proof of improved vocal stability.
+
+HNR +0.711 dB, 33/60 higher; <=2h -0.708 dB. Spectral centroid -3.612 Hz, 30/60 higher; flatness median paired change about -0.0002. Mixed/no consistent shift.
+
+All 120 files decode. Seventeen recordings in sixteen pairs have heuristic flags: 15 pitch-boundary, one low voicing, one low recorded level. No clipping flags. No manual listening or pitch correction performed.
+
+Conclusion: recorded level and estimated pitch tend to be higher in after-labeled recordings. Observational, one participant with reported DBS; medication timing is self-reported; time of day and recording conditions confound interpretation. No causal treatment effect, validated severity measure, or population inference. No significance tests performed.

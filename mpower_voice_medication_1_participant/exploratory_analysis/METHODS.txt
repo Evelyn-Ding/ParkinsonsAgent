@@ -1,0 +1,24 @@
+analysis: Descriptive paired changes only, after minus before; no tests, p-values, confidence intervals, or causal estimates. Paired dz is mean change divided by SD of changes, descriptive within this participant.
+
+segment: Exclude first and last 0.5 seconds of every recording. No medication-dependent trimming or amplitude normalization. No manual vowel segmentation.
+
+pitch: Praat raw cross-correlation, 60–500 Hz, 10 ms step; median F0 and IQR in semitones over detected voiced frames. Pitch can include octave errors.
+
+hnr: Praat cross-correlation harmonicity, minimum pitch 60 Hz, 10 ms step; median defined values.
+
+level: RMS of cropped audio in dBFS, not calibrated physical loudness.
+
+spectrum: 25 ms Hann STFT, about 10 ms hop, positive frequencies up to 8 kHz. Exclude frames with band energy below 0.1% of maximum. Centroid uses magnitude weights; flatness uses power geometric/arithmetic mean. Median across retained frames.
+
+quality: Heuristic review flags: duration <3s; level <-40dBFS; clipping >=0.1%; voicing <50%; >10% pitch near boundaries; >5% successive voiced-pitch jumps >6 semitones. Flags are not validated clinical exclusions.
+
+pairing: Process after recordings chronologically; choose most recent unused earlier before recording on the same displayed calendar date, with 0 < gap <= 180 minutes. Each recording used once. Timestamps read from Synapse UI to minute precision, not exact dose times.
+
+patient: Self-reported professional PD diagnosis true, diagnosis year 2005, medication-start year 2005, onset year 2003, age 55 at 2015 survey, female, DBS true. Demographics lookup syn5511429; self-report, no independent confirmation.
+
+limitations: One selected participant with DBS; repeated correlated days, self-selected medication timing, time-of-day confounding, possible recording distance/gain/effort/background-noise differences. No dose timing, dose amount, DBS state, or severity ground truth. All pairs retained; flagged-pair and <=2h summaries supplied.
+
+references: https://praat.org/manual/pitch_analysis_by_raw_cross-correlation.html
+https://praat.org/manual/Voice.html
+
+pitch_sensitivity: Repeat median pitch with floor 90 Hz (ceiling 500 Hz), otherwise same algorithm and crop. This can suppress genuine low F0/subharmonics as well as octave errors; it is a sensitivity check, not a corrected ground truth.
