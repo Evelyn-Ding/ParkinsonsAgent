@@ -4,11 +4,11 @@ Exploratory within-person analysis of mPower voice recordings before and after s
 
 ## Open the analysis
 
-Download this repository with **Code → Download ZIP**, then extract it. Open the files in a browser from the extracted folder; GitHub displays HTML source rather than running these pages.
+Download this repository with **Code → Download ZIP**, then extract it. Open the .html files in a browser.
 
-- [Recordings](Evelyns_initial_analysis_mpower/playback_audios_patient_1.html): patient metadata and 60 pairs with inline audio playback.
-- [Methods and next steps](Evelyns_initial_analysis_mpower/methdology_for_selecting_patients.html): SQL selection, participant matching, feature definitions, and replication plan.
-- [Results](Evelyns_initial_analysis_mpower/feature_extraction_analysis.html): both plot styles, feature summaries, and conclusions.
+- [playback_audios_patient_1.html](Evelyns_initial_analysis_mpower/playback_audios_patient_1.html): patient metadata and 60 pairs with inline audio playback.
+- [methdology_for_selecting_patients.html](Evelyns_initial_analysis_mpower/methdology_for_selecting_patients.html): SQL selection, participant matching, feature definitions, and replication plan.
+- [feature_extraction_analysis.html](Evelyns_initial_analysis_mpower/feature_extraction_analysis.html): both plot styles, feature summaries, and conclusions.
 
 Keep the directory structure intact so relative audio and image links work. The bundle contains 120 main audio recordings (about 159 MB uncompressed), plus plots and metadata. The separate local ZIP is not committed.
 
