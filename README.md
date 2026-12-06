@@ -93,7 +93,7 @@ validation and comparison against carrying the most recent score forward.
 ### Run the single-recording voice tracker
 
 ```sh
-python parkinsons_voice_tracker.py --port 8001 --model private/ridge_v2/before_model.json
+python parkinsons_voice_tracker.py --port 8001 --model models/before_model.json
 ```
 
 Open [the voice tracker](http://127.0.0.1:8001/) and record a sustained
@@ -169,7 +169,7 @@ paired regression on the same participant holdout.
 
 ```sh
 python parkinsons_model_v2.py train --cohort private/cohort.sqlite --out private/ridge_v2
-python parkinsons_model_v2.py predict --model private/ridge_v2/before_model.json --wav before.wav
+python parkinsons_model_v2.py predict --model models/before_model.json --wav before.wav
 ```
 
 Match a before-medication WAV to `before_model.json` and an

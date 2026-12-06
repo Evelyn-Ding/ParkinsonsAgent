@@ -18,13 +18,12 @@ From the ParkinsonsAgent checkout, run:
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python parkinsons_voice_tracker.py --port 8001 --model private/ridge_v2/before_model.json
+.venv/bin/python parkinsons_voice_tracker.py --port 8001 --model models/before_model.json
 ```
 
-Place an authorized copy of the trained model JSON at that private path on
-the demo machine. Starting without the model option enables acoustic
-measurements alone. Training exports and recordings are unnecessary for
-running inference once the JSON is available.
+The repository includes the fitted weights in `models/before_model.json`.
+Starting without the model option enables acoustic measurements alone.
+Training exports and recordings are unnecessary for inference.
 
 ## 3. Connect the Lovable UI in local development
 
