@@ -6,22 +6,102 @@ subtotal. The current tracker takes one recording per session.
 
 ## Repository guide
 
-| Folder | What it contains |
-|---|---|
-| [`Evelyns_initial_analysis_mpower/`](Evelyns_initial_analysis_mpower/) | The original one-participant exploratory study. `audios/` holds its 60 recording pairs. `exploratory_analysis/` holds the analysis scripts, manifests, and plots. The HTML pages document the methods and provide playback. |
-| [`synapse_automation/`](synapse_automation/) | Tools to download selected audio through the authorized Synapse API, organize existing batches, and validate or rename downloaded files. |
-| [`models/`](models/) | The fitted single-recording ridge model in [`before_model.json`](models/before_model.json), including the weights and feature scaling used at inference. |
-| [`lovable/`](lovable/) | The API client and local setup instructions for connecting a Lovable frontend to the Python tracker. |
-| [`presentations/`](presentations/) | Marp slide source for the mPower data and access overview. |
-| `private/` | Git-ignored local storage for dataset exports, downloaded cohort audio, SQLite databases, and experimental run artifacts. A fresh clone may have no `private/` folder. |
+Start with [Run the single-recording voice tracker](#run-the-single-recording-voice-tracker)
+if you want to try the app. The tree shows the tracked GitHub structure.
+The 120 historical audio files are grouped under their folder so the rest
+of the layout is easy to scan.
 
-| Root files | What they do |
+```text
+ParkinsonsAgent/
+├── Evelyns_initial_analysis_mpower/            # Original one-participant exploratory study
+│   ├── audios/                                 # 120 original M4A files from 60 pairs
+│   ├── exploratory_analysis/                   # Original scripts, results, and figures
+│   │   ├── analyze_medication_pairs.py         # Extract and summarize paired features
+│   │   ├── build_voice_results.py              # Prepare voice results for display
+│   │   ├── check_pitch_sensitivity.py          # Check sensitivity to pitch settings
+│   │   ├── FINDINGS.txt                        # Historical findings
+│   │   ├── METHODS.txt                         # Historical acoustic methods
+│   │   ├── pair_manifest.json                  # Historical pair and file mapping
+│   │   ├── paired_change_distributions.png     # Plot of paired changes
+│   │   ├── paired_voice_features.json          # Historical extracted acoustic measures
+│   │   ├── paired_voice_summary.png            # Historical feature summary plot
+│   │   ├── plot_paired_changes.py              # Generate paired-change figures
+│   │   ├── README.txt                          # How to read the historical analysis files
+│   │   └── requirements.txt                    # Dependencies for the historical scripts
+│   ├── feature_extraction_analysis.html        # Interactive plots and feature summaries
+│   ├── methdology_for_selecting_patients.html  # Historical selection and matching methods
+│   ├── playback_audios_patient_1.html          # Historical paired-audio playback
+│   └── README.md                               # Guide to the historical analysis
+├── lovable/                                    # Adapter and setup guide for the Lovable frontend
+│   ├── README.md                               # How to connect the two projects locally
+│   └── voiceTrackerClient.mjs                  # Frontend calls for analysis, history, and reports
+├── models/                                     # Trained weights used by the current demo
+│   └── before_model.json                       # Seven ridge weights, intercept, and scaling
+├── presentations/                              # Presentation source
+│   └── mpower_slide3_marp.md                   # mPower data and access slide
+├── synapse_automation/                         # Tools for retrieving and organizing Synapse files
+│   ├── Download Other Table.command            # Interactive command for a selected table
+│   ├── Download Voice.command                  # Interactive voice download command
+│   ├── download_synapse.py                     # Manifest-driven Synapse downloader
+│   ├── organize_batch2.py                      # Historical batch organizer
+│   ├── README.md                               # Downloader setup and authentication
+│   ├── README_organize_batch2.txt              # Historical batch organization notes
+│   ├── rename_tmp_to_m4a.py                    # Rename downloaded audio containers
+│   └── requirements.txt                        # Python dependencies for downloads
+├── .gitignore                                  # Rules for keeping local data and generated files out of Git
+├── AGENTS.md                                   # Project conventions for schemas and data handling
+├── audit_tapping_overlap.py                    # SQLite audit of tapping overlap with voice and surveys
+├── DATASET_SELECTION.md                        # Cohort filters, download counts, and training audit
+├── parkinsons_demo.py                          # Legacy browser demo that accepts a recording pair
+├── parkinsons_model.py                         # v1 paired training and shared feature extraction
+├── parkinsons_model_v2.py                      # v2 training and prediction from one recording
+├── parkinsons_voice_tracker.py                 # Current one-recording browser app and local API
+├── README.md                                   # Project guide and commands
+├── requirements.txt                            # Python dependency for training and the app
+├── schema.sql                                  # SQLite tables and joined view for v1 paired training
+├── select_mpower_voice.py                      # Select eligible Synapse voice rows for download
+├── select_voice.sql                            # Stage voice metadata for cohort selection
+├── single_voice_training.sql                   # SQLite schema and training view for v2
+├── survey_pair_candidates.sql                  # Find and rank pairs near survey dates
+├── voice_tracker_report.py                     # Render the printable report from saved sessions
+└── voice_tracker_schema.sql                    # SQLite schema for local session history
+```
+
+### Folders
+
+| Folder | What you’ll find |
 |---|---|
-| [`select_mpower_voice.py`](select_mpower_voice.py), [`select_voice.sql`](select_voice.sql), [`survey_pair_candidates.sql`](survey_pair_candidates.sql) | Select recordings near complete surveys using SQLite. [`DATASET_SELECTION.md`](DATASET_SELECTION.md) records the cohort decisions and verified download counts. |
-| [`schema.sql`](schema.sql), [`audit_tapping_overlap.py`](audit_tapping_overlap.py) | Define the model-training tables and joined view, and check whether voice and survey participants also have tapping metadata. Tapping features were outside the fitted model. |
-| [`parkinsons_model.py`](parkinsons_model.py), [`parkinsons_model_v2.py`](parkinsons_model_v2.py) | Extract acoustic measurements and fit ridge regression. The v2 script trains and predicts from single recordings. |
-| [`parkinsons_voice_tracker.py`](parkinsons_voice_tracker.py), [`voice_tracker_schema.sql`](voice_tracker_schema.sql), [`voice_tracker_report.py`](voice_tracker_report.py) | Run the current single-recording app, save session measurements in local SQLite, and generate the printable doctor report. [`parkinsons_demo.py`](parkinsons_demo.py) is the earlier paired research demo. |
-| [`requirements.txt`](requirements.txt), [`AGENTS.md`](AGENTS.md) | List the Python dependency and document the project’s SQL and data-handling conventions. |
+| [`Evelyns_initial_analysis_mpower/`](Evelyns_initial_analysis_mpower/) | The original analysis of 60 recording pairs from one participant. Use the HTML pages to browse the results or play the recordings. |
+| [`lovable/`](lovable/) | Instructions and frontend helper functions for connecting Lovable to the tracker’s analysis, history, and report endpoints. |
+| [`models/`](models/) | [`before_model.json`](models/before_model.json), the fitted model used for single-recording predictions. |
+| [`presentations/`](presentations/) | Marp Markdown for the original mPower data and access overview. |
+| [`synapse_automation/`](synapse_automation/) | Scripts and launchers for downloading selected files and organizing historical batches. |
+
+### Root files
+
+| File | What it does |
+|---|---|
+| [`.gitignore`](.gitignore) | Rules for keeping local data and generated files out of Git. |
+| [`AGENTS.md`](AGENTS.md) | Project conventions for schemas and data handling. |
+| [`audit_tapping_overlap.py`](audit_tapping_overlap.py) | SQLite audit of tapping overlap with voice and surveys. |
+| [`DATASET_SELECTION.md`](DATASET_SELECTION.md) | Cohort filters, download counts, and training audit. |
+| [`parkinsons_demo.py`](parkinsons_demo.py) | Legacy browser demo that accepts a recording pair. |
+| [`parkinsons_model.py`](parkinsons_model.py) | v1 paired training and shared feature extraction. |
+| [`parkinsons_model_v2.py`](parkinsons_model_v2.py) | v2 training and prediction from one recording. |
+| [`parkinsons_voice_tracker.py`](parkinsons_voice_tracker.py) | Current one-recording browser app and local API. |
+| [`README.md`](README.md) | Project guide and commands. |
+| [`requirements.txt`](requirements.txt) | Python dependency for training and the app. |
+| [`schema.sql`](schema.sql) | SQLite tables and joined view for v1 paired training. |
+| [`select_mpower_voice.py`](select_mpower_voice.py) | Select eligible Synapse voice rows for download. |
+| [`select_voice.sql`](select_voice.sql) | Stage voice metadata for cohort selection. |
+| [`single_voice_training.sql`](single_voice_training.sql) | SQLite schema and training view for v2. |
+| [`survey_pair_candidates.sql`](survey_pair_candidates.sql) | Find and rank pairs near survey dates. |
+| [`voice_tracker_report.py`](voice_tracker_report.py) | Render the printable report from saved sessions. |
+| [`voice_tracker_schema.sql`](voice_tracker_schema.sql) | SQLite schema for local session history. |
+
+The git-ignored `private/` directory is created as needed on your machine.
+It stores local dataset exports, cohort audio, session databases, and training
+runs, so it does not appear in the GitHub tree.
 
 ## How v1 and v2 differ
 
