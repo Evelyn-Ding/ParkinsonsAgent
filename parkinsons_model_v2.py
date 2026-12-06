@@ -1,4 +1,8 @@
-"""Compare paired and single-WAV ridge models using the same SQLite cohort."""
+"""Train one-WAV ridge models and compare them with v1 on the same cohort.
+
+The default tracker uses weights fitted to the earlier recording from
+each pair. Scoring takes one WAV and estimates the same survey subtotal.
+"""
 
 import argparse
 from contextlib import closing
@@ -24,6 +28,8 @@ def train(cohort, output):
     for person, score, *values in rows:
         paired = np.array(values)
         before = paired[:width]
+        # The cohort stores after-minus-before. Recover the later recording's
+        # features for the after-only comparison. Single-WAV scoring skips this.
         after = before + paired[width:]
         for mode, features in (("before", before), ("after", after), ("paired", paired)):
             feature_sets[mode].append((person, features, score))

@@ -1,8 +1,48 @@
 # ParkinsonsAgent
 
-Exploratory within-person analysis of mPower voice recordings before and after self-reported Parkinson medication use.
+ParkinsonsAgent is a research prototype for tracking voice measurements
+from sustained vowels and estimating a ten-item MDS-UPDRS Part II survey
+subtotal. The current tracker takes one recording per session.
 
-## Open the analysis
+## Repository guide
+
+| Folder | What it contains |
+|---|---|
+| [`Evelyns_initial_analysis_mpower/`](Evelyns_initial_analysis_mpower/) | The original one-participant exploratory study. `audios/` holds its 60 recording pairs. `exploratory_analysis/` holds the analysis scripts, manifests, and plots. The HTML pages document the methods and provide playback. |
+| [`synapse_automation/`](synapse_automation/) | Tools to download selected audio through the authorized Synapse API, organize existing batches, and validate or rename downloaded files. |
+| [`models/`](models/) | The fitted single-recording ridge model in [`before_model.json`](models/before_model.json), including the weights and feature scaling used at inference. |
+| [`lovable/`](lovable/) | The API client and local setup instructions for connecting a Lovable frontend to the Python tracker. |
+| [`presentations/`](presentations/) | Marp slide source for the mPower data and access overview. |
+| `private/` | Git-ignored local storage for dataset exports, downloaded cohort audio, SQLite databases, and experimental run artifacts. A fresh clone may have no `private/` folder. |
+
+| Root files | What they do |
+|---|---|
+| [`select_mpower_voice.py`](select_mpower_voice.py), [`select_voice.sql`](select_voice.sql), [`survey_pair_candidates.sql`](survey_pair_candidates.sql) | Select recordings near complete surveys using SQLite. [`DATASET_SELECTION.md`](DATASET_SELECTION.md) records the cohort decisions and verified download counts. |
+| [`schema.sql`](schema.sql), [`audit_tapping_overlap.py`](audit_tapping_overlap.py) | Define the model-training tables and joined view, and check whether voice and survey participants also have tapping metadata. Tapping features were outside the fitted model. |
+| [`parkinsons_model.py`](parkinsons_model.py), [`parkinsons_model_v2.py`](parkinsons_model_v2.py) | Extract the acoustic measurements, train and compare ridge models, and support inference from a single WAV in v2. |
+| [`parkinsons_voice_tracker.py`](parkinsons_voice_tracker.py), [`voice_tracker_schema.sql`](voice_tracker_schema.sql), [`voice_tracker_report.py`](voice_tracker_report.py) | Run the current single-recording app, save session measurements in local SQLite, and generate the printable doctor report. [`parkinsons_demo.py`](parkinsons_demo.py) is the earlier paired research demo. |
+| [`requirements.txt`](requirements.txt), [`AGENTS.md`](AGENTS.md) | List the Python dependency and document the project’s SQL and data-handling conventions. |
+
+## How v1 and v2 differ
+
+**v1 used two recordings for one prediction.** Each matched survey visit
+provided a before-and-after WAV pair and one questionnaire subtotal.
+`parkinsons_model.py` trained ridge regression on seven before-recording
+measurements plus seven after-minus-before differences. One pair produced
+one estimate for the survey visit.
+
+**v2 needs one recording for one prediction.** We used the same survey
+visits and held-out participants to compare the earlier recording alone,
+the later recording alone, and the pair. The earlier-recording model had
+the lowest mean absolute error on this split (3.31 points versus 3.44 for
+the pair), although the difference was small. The checked-in model was
+trained using the earlier member of each pair. At inference, the app
+accepts one sustained vowel with no medication entry or second recording.
+This makes the workflow simpler and keeps the output focused on an
+exploratory survey subtotal. The evaluation cannot establish a medication
+effect or show that the model generalizes beyond the selected cohort.
+
+## Open the original exploratory analysis
 
 Download this repository with **Code → Download ZIP**, then extract it. Open the .html files in a browser.
 
@@ -12,7 +52,7 @@ Download this repository with **Code → Download ZIP**, then extract it. Open t
 
 Keep the directory structure intact so relative audio and image links work. The bundle contains 120 main audio recordings (about 159 MB uncompressed), plus plots and metadata. The separate local ZIP is not committed.
 
-## Scope
+## Scope of the original exploratory analysis
 
 One participant, 60 same-day before/after pairs, 32–180 minutes apart. Descriptive acoustic associations only: no validated symptom-severity estimates or proven causal medication effects. The participant reports deep-brain stimulation. Diagnoses and medication labels are self-reported. See the methods and results for quality flags and sensitivity checks.
 
@@ -72,7 +112,8 @@ python synapse_automation/download_synapse.py private/selected.tsv \
 python parkinsons_model.py --survey private/MDS-UPDRS-survey.csv \
   --voice private/audio/selected_local_links.tsv --audio-root private/audio --audit-only
 python parkinsons_model.py --survey private/MDS-UPDRS-survey.csv \
-  --voice private/audio/selected_local_links.tsv --audio-root private/audio
+  --voice private/audio/selected_local_links.tsv --audio-root private/audio \
+  --sqlite-out private/cohort.sqlite
 ```
 
 If you already have WAV files, use a voice manifest with
@@ -127,7 +168,8 @@ both recordings and the survey belong to the same participant and that
 the pair has the expected before and after medication labels. Training
 reads the joined features and survey label from the `training_examples`
 view. Python handles audio decoding and the time-window pairing rules.
-The demo processes audio in memory and keeps session history in the page.
+The current tracker processes audio in memory and saves session measurements
+in its separate local SQLite database.
 
 Add `--sqlite-out private/cohort.sqlite` to the audit or training command
 to preserve an inspectable database. The default is in-memory SQLite.
@@ -172,10 +214,10 @@ python parkinsons_model_v2.py train --cohort private/cohort.sqlite --out private
 python parkinsons_model_v2.py predict --model models/before_model.json --wav before.wav
 ```
 
-Match a before-medication WAV to `before_model.json` and an
-after-medication WAV to `after_model.json`. The single-WAV results
-are estimates of the same survey subtotal as the paired model.
-The legacy paired research demo can load the original paired model.
+The v2 training command saves separate research models for the earlier
+and later recordings. The standard demo loads the checked-in
+`models/before_model.json` and accepts one WAV. Both v2 models estimate
+the same survey subtotal as the paired model.
 
 Use **Create report for doctor** to open a printable summary with the
 latest measurements, changes since the first saved session, and the

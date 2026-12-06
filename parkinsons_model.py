@@ -1,4 +1,8 @@
-"""Link and model mPower voice pairs against a partial Part II survey score."""
+"""Build the v1 cohort and predict one Part II subtotal per voice pair.
+
+Each example uses seven before-recording features and seven changes from
+the before to the after recording. One survey subtotal labels the pair.
+"""
 
 import argparse
 from bisect import bisect_left, bisect_right
