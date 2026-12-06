@@ -5,3 +5,11 @@ __pycache__/
 .env
 *.zip
 *.partial
+/private/
+/data/
+*.wav
+*.m4a
+*.csv
+*.tsv
+*.sqlite
+*.sqlite3
