@@ -64,3 +64,14 @@ A SQLite join on participant ID and a ±7-day survey window identified
 Parkinson’s medication. This report describes medication use. Diagnosis
 stratification requires the corresponding mPower baseline demographics
 data. No additional audio was downloaded for this audit.
+
+## Single-recording v2 training
+
+The v2 run trained directly on a manifest of the 114 earlier recordings
+from the core. It did not load the second recordings or any pair features.
+The standalone SQLite schema joined recordings to complete survey scores
+by participant and timestamp, retaining one usable recording per survey.
+One recording failed the acoustic checks. The 113 remaining examples
+covered 91 participants. The run reproduced the previous single-recording
+weights and a held-out MAE of 3.31 points, compared with 3.87 for the
+training-median baseline. The v2 script no longer fits comparison models.

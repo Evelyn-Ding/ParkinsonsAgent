@@ -28,7 +28,6 @@
     -0.6497928861635707
   ],
   "intercept": 8.442401960784313,
-  "recording_state": "before",
   "feature_names": [
     "duration",
     "median_rms",

@@ -19,7 +19,7 @@ subtotal. The current tracker takes one recording per session.
 |---|---|
 | [`select_mpower_voice.py`](select_mpower_voice.py), [`select_voice.sql`](select_voice.sql), [`survey_pair_candidates.sql`](survey_pair_candidates.sql) | Select recordings near complete surveys using SQLite. [`DATASET_SELECTION.md`](DATASET_SELECTION.md) records the cohort decisions and verified download counts. |
 | [`schema.sql`](schema.sql), [`audit_tapping_overlap.py`](audit_tapping_overlap.py) | Define the model-training tables and joined view, and check whether voice and survey participants also have tapping metadata. Tapping features were outside the fitted model. |
-| [`parkinsons_model.py`](parkinsons_model.py), [`parkinsons_model_v2.py`](parkinsons_model_v2.py) | Extract the acoustic measurements, train and compare ridge models, and support inference from a single WAV in v2. |
+| [`parkinsons_model.py`](parkinsons_model.py), [`parkinsons_model_v2.py`](parkinsons_model_v2.py) | Extract acoustic measurements and fit ridge regression. The v2 script trains and predicts from single recordings. |
 | [`parkinsons_voice_tracker.py`](parkinsons_voice_tracker.py), [`voice_tracker_schema.sql`](voice_tracker_schema.sql), [`voice_tracker_report.py`](voice_tracker_report.py) | Run the current single-recording app, save session measurements in local SQLite, and generate the printable doctor report. [`parkinsons_demo.py`](parkinsons_demo.py) is the earlier paired research demo. |
 | [`requirements.txt`](requirements.txt), [`AGENTS.md`](AGENTS.md) | List the Python dependency and document the project’s SQL and data-handling conventions. |
 
@@ -31,16 +31,14 @@ provided a before-and-after WAV pair and one questionnaire subtotal.
 measurements plus seven after-minus-before differences. One pair produced
 one estimate for the survey visit.
 
-**v2 needs one recording for one prediction.** We used the same survey
-visits and held-out participants to compare the earlier recording alone,
-the later recording alone, and the pair. The earlier-recording model had
-the lowest mean absolute error on this split (3.31 points versus 3.44 for
-the pair), although the difference was small. The checked-in model was
-trained using the earlier member of each pair. At inference, the app
+**v2 uses one recording per training example and one per prediction.**
+The training manifest for this run contains only the earlier recording
+from each originally selected pair. The script extracts seven acoustic
+features from each eligible recording and links up to one usable WAV to
+each survey. It can run from that manifest alone. At inference, the app
 accepts one sustained vowel with no medication entry or second recording.
-This makes the workflow simpler and keeps the output focused on an
-exploratory survey subtotal. The evaluation cannot establish a medication
-effect or show that the model generalizes beyond the selected cohort.
+The predicted value is an exploratory survey subtotal. Its accuracy
+outside the selected cohort remains unverified.
 
 ## Open the original exploratory analysis
 
@@ -206,18 +204,24 @@ python audit_tapping_overlap.py --survey private/MDS-UPDRS-survey.csv \
 
 ### Single-WAV ridge model v2
 
-Use the exported SQLite cohort to compare before-only, after-only, and
-paired regression on the same participant holdout.
+Provide a voice manifest with `healthCode`, `recordId`, `createdOn`, and
+`wav_path` relative to the audio root. The indexed Synapse TSV's
+`audio_audio.m4a__local_file` column also works. Include only files you
+want the training run to consider. For the published weights we kept the
+earlier recording from each original pair before preparing this manifest.
+The training script requires no pairing or medication fields.
 
 ```sh
-python parkinsons_model_v2.py train --cohort private/cohort.sqlite --out private/ridge_v2
-python parkinsons_model_v2.py predict --model models/before_model.json --wav before.wav
+python parkinsons_model_v2.py train --survey private/MDS-UPDRS-survey.csv \
+  --voice private/voice_single_selected.tsv --audio-root private/audio_core \
+  --sqlite-out private/ridge_v2_single/cohort.sqlite --out private/ridge_v2_single
+python parkinsons_model_v2.py predict --model models/before_model.json --wav voice.wav
 ```
 
-The v2 training command saves separate research models for the earlier
-and later recordings. The standard demo loads the checked-in
-`models/before_model.json` and accepts one WAV. Both v2 models estimate
-the same survey subtotal as the paired model.
+The v2 SQL schema [`single_voice_training.sql`](single_voice_training.sql)
+links one usable recording to one survey visit. Training saves one
+`before_model.json` weight file and `metrics.json`. The demo loads a
+single-recording model and continues to accept one WAV.
 
 Use **Create report for doctor** to open a printable summary with the
 latest measurements, changes since the first saved session, and the

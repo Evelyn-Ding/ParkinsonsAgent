@@ -72,6 +72,20 @@ def surveys_by_person(path):
     }
 
 
+def local_audio_path(row, root):
+    if not {"wav_path", "audio_audio.m4a__local_file"} & row.keys():
+        raise ValueError("Use a wav_path manifest or the Synapse downloader's indexed TSV.")
+    location = row.get("wav_path") or row.get("audio_audio.m4a__local_file")
+    if not location:
+        return None
+    parsed = urlsplit(location)
+    if parsed.scheme:
+        if parsed.scheme != "file" or parsed.netloc:
+            return None
+        return Path(unquote(parsed.path)).resolve()
+    return (root / location).resolve()
+
+
 def voice_pairs(path, root, people):
     recordings = defaultdict(lambda: {BEFORE: [], AFTER: []})
     seen = set()
@@ -83,15 +97,7 @@ def voice_pairs(path, root, people):
             continue
         if not record_id or record_id in seen:
             continue
-        location = row.get("wav_path") or row.get("audio_audio.m4a__local_file")
-        if not {"wav_path", "audio_audio.m4a__local_file"} & row.keys():
-            raise ValueError("Use a wav_path manifest or the Synapse downloader's indexed TSV.")
-        parsed = urlsplit(location or "")
-        if parsed.scheme:
-            audio = (Path(unquote(parsed.path)).resolve()
-                     if parsed.scheme == "file" and not parsed.netloc else None)
-        else:
-            audio = (root / location).resolve() if location else None
+        audio = local_audio_path(row, root)
         stats["eligible_voice_rows"] += 1
         if audio is None or not audio.is_relative_to(root) or not audio.is_file():
             stats["missing_wav_rows"] += 1
