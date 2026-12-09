@@ -15,6 +15,7 @@ from parkinsons_demo import DemoHandler, MAX_UPLOAD
 from parkinsons_model import FEATURES, audio_features
 from parkinsons_model_v2 import explain_single_model, load_single_model
 from voice_tracker_report import FEATURE_DISPLAY, render_report
+from agent import summarize_sessions
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -76,7 +77,11 @@ small {display:block;margin-top:1rem}
 </table>
 </div>
 <h2>LLM analysis</h2>
-<p>Planned. This section will summarize how your voice features change across sessions.</p>
+<p>Summaries use recent measurements and retrieved mPower documentation. When you click, those measurements and documentation excerpts are sent to the AI provider; audio, dates, and database IDs are not sent.</p>
+<button type="button" id="summarize">Summarize recent sessions</button>
+<p id="agent-status" role="status" aria-live="polite"></p>
+<p id="agent-summary"></p>
+<ul id="agent-sources" aria-label="Documentation sources"></ul>
 <small>Measurements and estimates are saved locally. Audio files are processed in memory.</small>
 <small id="score-note" hidden>Research estimate based on ten self-reported MDS-UPDRS Part II items. Treat it as an exploratory survey subtotal.</small>
 </main>
@@ -125,6 +130,41 @@ async function refreshHistory() {
   }
 }
 refreshHistory();
+document.querySelector('#summarize').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  const status = document.querySelector('#agent-status');
+  const summary = document.querySelector('#agent-summary');
+  const sources = document.querySelector('#agent-sources');
+  button.disabled = true;
+  status.textContent = 'Preparing summary…';
+  summary.textContent = '';
+  sources.replaceChildren();
+  try {
+    const response = await fetch('/agent/summary', {method: 'POST'});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not create a summary.');
+    summary.textContent = data.summary;
+    for (const source of data.sources || []) {
+      const item = document.createElement('li');
+      if (source.url?.startsWith('https://')) {
+        const link = document.createElement('a');
+        link.href = source.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = source.title;
+        item.append(link);
+      } else {
+        item.textContent = source.title;
+      }
+      sources.append(item);
+    }
+    status.textContent = 'Summary based on your recent saved sessions.';
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 const recordButton = document.querySelector('#record');
 const stopButton = document.querySelector('#stop');
 const analyzeButton = document.querySelector('#analyze');
@@ -323,6 +363,24 @@ class VoiceTrackerHandler(DemoHandler):
         self.reply(200, "text/html; charset=utf-8", page.encode())
 
     def do_POST(self):
+        if self.path == "/agent/summary":
+            try:
+                with closing(sqlite3.connect(self.database)) as db:
+                    db.row_factory = sqlite3.Row
+                    rows = db.execute(
+                        "SELECT duration, median_rms, rms_iqr, median_f0, f0_iqr, "
+                        "median_periodicity, voiced_fraction, estimated_subtotal "
+                        "FROM voice_session "
+                        "ORDER BY session_date, id"
+                    )
+                    summary = summarize_sessions([dict(row) for row in rows])
+            except (sqlite3.Error, RuntimeError, ValueError) as exc:
+                self.reply(503 if isinstance(exc, RuntimeError) else 400,
+                           "application/json", json.dumps({"error": str(exc)}).encode())
+                return
+            self.reply(200, "application/json",
+                       json.dumps(summary).encode())
+            return
         if self.path != "/analyze" or self.headers.get_content_type() != "application/octet-stream":
             self.send_error(404)
             return

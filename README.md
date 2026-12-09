@@ -37,6 +37,10 @@ ParkinsonsAgent/
 │   └── voiceTrackerClient.mjs                  # Frontend calls for analysis, history, and reports
 ├── models/                                     # Trained weights used by the current demo
 │   └── before_model.json                       # Seven ridge weights, intercept, and scaling
+├── mpower_docs/                                # Local retrieval corpus for the voice tracker agent
+│   ├── mpower_wiki_documents.pdf               # mPower data description wiki bundle
+│   ├── survey_context.md                       # Survey and subtotal context with source links
+│   └── voice_activity.md                       # mPower columns and derived voice feature definitions
 ├── presentations/                              # Presentation source
 │   └── mpower_slide3_marp.md                   # mPower data and access slide
 ├── synapse_automation/                         # Tools for retrieving and organizing Synapse files
@@ -56,6 +60,7 @@ ParkinsonsAgent/
 ├── parkinsons_model.py                         # v1 paired training and shared feature extraction
 ├── parkinsons_model_v2.py                      # v2 training and prediction from one recording
 ├── parkinsons_voice_tracker.py                 # Current one-recording browser app and local API
+├── agent.py                                     # Single voice-and-tapping assistant with built-in RAG
 ├── README.md                                   # Project guide and commands
 ├── requirements.txt                            # Python dependency for training and the app
 ├── schema.sql                                  # SQLite tables and joined view for v1 paired training
@@ -74,6 +79,7 @@ ParkinsonsAgent/
 | [`Evelyns_initial_analysis_mpower/`](Evelyns_initial_analysis_mpower/) | The original analysis of 60 recording pairs from one participant. Use the HTML pages to browse the results or play the recordings. |
 | [`lovable/`](lovable/) | Instructions and frontend helper functions for connecting Lovable to the tracker’s analysis, history, and report endpoints. |
 | [`models/`](models/) | [`before_model.json`](models/before_model.json), the fitted model used for single-recording predictions. |
+| [`mpower_docs/`](mpower_docs/) | mPower table context and project-derived feature definitions retrieved for agent summaries. |
 | [`presentations/`](presentations/) | Marp Markdown for the original mPower data and access overview. |
 | [`synapse_automation/`](synapse_automation/) | Scripts and launchers for downloading selected files and organizing historical batches. |
 
@@ -89,6 +95,7 @@ ParkinsonsAgent/
 | [`parkinsons_model.py`](parkinsons_model.py) | v1 paired training and shared feature extraction. |
 | [`parkinsons_model_v2.py`](parkinsons_model_v2.py) | v2 training and prediction from one recording. |
 | [`parkinsons_voice_tracker.py`](parkinsons_voice_tracker.py) | Current one-recording browser app and local API. |
+| [`agent.py`](agent.py) | Single assistant with local documentation retrieval and voice/tapping baseline context. |
 | [`README.md`](README.md) | Project guide and commands. |
 | [`requirements.txt`](requirements.txt) | Python dependency for training and the app. |
 | [`schema.sql`](schema.sql) | SQLite tables and joined view for v1 paired training. |
@@ -226,7 +233,18 @@ Sessions are saved in local SQLite using voice_tracker_schema.sql. The
 default file is private/voice_tracker.sqlite. Use the --database option
 to choose a separate history. The session table stays available across
 reloads, and original audio is processed in memory. The LLM analysis
-section is a placeholder and sends no data to an LLM.
+button asks the Python agent in `agent.py` to summarize recent saved voice
+sessions. The agent retrieves relevant chunks from `mpower_docs/` with local
+BM25-style keyword scoring and is structured to accept voice and tapping
+sessions from one caller-scoped user context. The retrieved
+documentation and ordered acoustic measurements (including any exploratory
+subtotal) are sent to the OpenAI Responses API only after the button is pressed;
+audio, session dates, and database IDs are omitted. The interface shows the
+documentation source links used for context. Add `.md`, `.txt`, `.html`, or
+`.pdf` documentation to `mpower_docs/` to include it in retrieval. PDF indexing
+uses pdfplumber, installed by `requirements.txt`. Set
+`OPENAI_API_KEY` and `OPENAI_MODEL` before starting the tracker. The summary is
+informational and cannot diagnose or guide treatment.
 
 The app is intended for people living with Parkinson’s. The score estimates
 the ten-item research subtotal from the original selected cohort. Launch
