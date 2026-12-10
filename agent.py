@@ -40,7 +40,58 @@ class _Chunk:
     text: str
     page_number: int | None = None
 
+import re
 
+
+def protect_predicted_score(answer: str, sessions: list) -> str:
+    """
+    Prevent the chatbot from disclosing the predicted voice subtotal.
+    The estimate remains available internally to the LLM.
+    """
+
+    for session in sessions:
+        estimate = session.get("estimated_subtotal")
+
+        if estimate is None:
+            continue
+
+        try:
+            score = float(estimate)
+        except (TypeError, ValueError):
+            continue
+
+        # Check common ways the model might express the score:
+        # e.g. 12, 12.0, 12/40, or 12 out of 40.
+        score_formats = {
+            str(int(score)) if score.is_integer() else str(score),
+            f"{score:.1f}",
+            f"{score:.2f}",
+        }
+
+        for value in score_formats:
+            pattern = rf"(?<!\d){re.escape(value)}(?!\d)"
+
+            if re.search(pattern, answer):
+                return (
+                    "I can explain the qualitative findings from your "
+                    "voice recording, but the application does not display "
+                    "numerical predicted scores."
+                )
+
+        # Also check score expressed as a fraction.
+        if re.search(
+            rf"(?<!\d){re.escape(str(int(score))) }\s*(/|out of)\s*40",
+            answer,
+            re.IGNORECASE,
+        ):
+            return (
+                "I can explain the qualitative findings from your "
+                "voice recording, but the application does not display "
+                "numerical predicted scores."
+            )
+
+    return answer
+    
 def _read_text(path):
     text = path.read_text(encoding="utf-8", errors="replace")
     if path.suffix.lower() in {".html", ".htm"}:
@@ -330,6 +381,7 @@ def respond(message, sessions):
     ).strip()
     if not answer:
         raise RuntimeError("The AI service did not return an answer.")
+    answer = protect_predicted_score(answer, sessions)
     return {"summary": answer, "sources": _sources(documentation)}
 
 
