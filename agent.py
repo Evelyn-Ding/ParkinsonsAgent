@@ -64,9 +64,11 @@ def _load_chunks(docs_dir):
                     if not body:
                         continue
                     lower = body.casefold()
-                    if "audio_audio.m4a" in lower or "voice test" in lower:
+                    if "memorygameresults" in lower or "memory activity" in lower:
+                        title = "mPower Memory Activity data dictionary"
+                    elif "audio_audio.m4a" in lower:
                         title = "mPower Voice Activity data dictionary"
-                    elif "tapping_results.json" in lower or "tapping test" in lower:
+                    elif "tapping_results.json" in lower or "accel_tapping.json" in lower:
                         title = "mPower Tapping Activity data dictionary"
                     elif "mds-updrs" in lower:
                         title = "mPower MDS-UPDRS Survey data dictionary"
@@ -113,6 +115,14 @@ def retrieve_documentation(query, docs_dir=DEFAULT_DOCS, limit=6):
     query_terms = set(_terms(query))
     if not chunks or not query_terms:
         return []
+
+    query_lower = query.casefold()
+    asks_about_tapping = bool(re.search(r"\btap(?:ping)?\b", query_lower))
+    asks_about_memory = "memory" in query_lower
+    if asks_about_tapping and not asks_about_memory:
+        chunks = [chunk for chunk in chunks if "memory activity" not in chunk.title.casefold()]
+        if not chunks:
+            return []
 
     tokenized = [_terms(chunk.title + " " + chunk.text) for chunk in chunks]
     document_frequency = {}
