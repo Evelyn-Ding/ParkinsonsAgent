@@ -3,6 +3,7 @@
 
 from contextlib import asynccontextmanager
 import os
+import traceback
 import uuid
 MODEL = None
 # Temporary backend-only session storage for local testing.
@@ -111,8 +112,8 @@ async def analyze_voice(file: UploadFile = File(...)):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     except Exception as exc:
-        # Avoid returning internal model or server details to the client.
+        traceback.print_exc()
         raise HTTPException(
             status_code=500,
-            detail="The recording could not be analyzed.",
+            detail="The recording could not be analyzed."
         ) from exc
