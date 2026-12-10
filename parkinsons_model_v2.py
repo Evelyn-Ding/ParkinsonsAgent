@@ -127,8 +127,7 @@ def explain_single_model(model, features):
 
 def estimate(audio_path, model_path):
     model = load_single_model(model_path)
-    with audio_path.open("rb") as audio:
-        features = audio_features(audio)
+    features = audio_features(audio_path)
     explanation = explain_single_model(model, features)
     print(json.dumps({
         "estimated_partial_part_ii_subtotal": explanation.pop("estimate"),
@@ -149,8 +148,8 @@ def main():
     training.add_argument("--sqlite-out", type=Path)
     training.add_argument("--out", type=Path, required=True)
     scoring = commands.add_parser("predict")
-    scoring.add_argument("--wav", type=Path, required=True,
-                         help="One sustained vowel in a PCM WAV file.")
+    scoring.add_argument("--audio", "--wav", type=Path, required=True,
+                         help="One sustained vowel in a PCM WAV, M4A, or MP3 file.")
     scoring.add_argument("--model", type=Path, required=True)
     args = parser.parse_args()
     try:
@@ -159,7 +158,7 @@ def main():
                 parser.error("Supply a nonnegative survey window and an existing audio root.")
             train(args)
         else:
-            estimate(args.wav, args.model)
+            estimate(args.audio, args.model)
     except (KeyError, TypeError, ValueError, OSError, sqlite3.Error, wave.Error, EOFError, RuntimeError) as exc:
         parser.exit(1, f"{exc}\n")
 

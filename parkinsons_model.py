@@ -108,17 +108,21 @@ def voice_pairs(path, root, people):
 
 
 def audio_features(source):
-    if isinstance(source, str) and Path(source).suffix.casefold() == ".m4a":
+    if isinstance(source, (str, Path)):
+        source = str(source)
+    formats = {".m4a": "mov", ".mp3": "mp3"}
+    audio_format = formats.get(Path(source).suffix.casefold()) if isinstance(source, str) else None
+    if audio_format:
         try:
             decoded = subprocess.run(
-                ["ffmpeg", "-nostdin", "-v", "error", "-i", source, "-t", "12",
+                ["ffmpeg", "-nostdin", "-v", "error", "-f", audio_format, "-i", source, "-t", "12",
                  "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-f", "wav", "pipe:1"],
                 capture_output=True, check=True, timeout=30,
             )
         except FileNotFoundError as exc:
-            raise RuntimeError("Install FFmpeg to read M4A files, or provide PCM WAV files.") from exc
+            raise RuntimeError("Install FFmpeg to read M4A and MP3 files, or provide PCM WAV files.") from exc
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
-            raise ValueError("Could not decode an M4A recording.") from exc
+            raise ValueError("Could not decode the compressed audio recording.") from exc
         source = BytesIO(decoded.stdout)
     with wave.open(source, "rb") as wav:
         width, rate, channels = wav.getsampwidth(), wav.getframerate(), wav.getnchannels()

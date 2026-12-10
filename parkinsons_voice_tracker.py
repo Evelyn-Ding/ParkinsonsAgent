@@ -9,6 +9,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 import sqlite3
+from tempfile import NamedTemporaryFile
 import wave
 
 from parkinsons_demo import DemoHandler, MAX_UPLOAD
@@ -52,7 +53,7 @@ small {display:block;margin-top:1rem}
 <button type="button" id="stop" disabled>Stop recording</button>
 </div>
 <p id="mic-status" role="status" aria-live="polite"></p>
-<label>Or upload a PCM WAV <input name="audio" type="file" accept=".wav,audio/wav"></label>
+<label>Or upload a WAV, M4A, or MP3 <input name="audio" type="file" accept=".wav,.m4a,.mp3,audio/wav,audio/mp4,audio/mpeg"></label>
 <label>Session date <input name="date" type="date" required></label>
 <button type="submit" id="analyze">Analyze recording</button>
 </form>
@@ -82,7 +83,7 @@ small {display:block;margin-top:1rem}
 <p id="agent-status" role="status" aria-live="polite"></p>
 <p id="agent-summary"></p>
 <ul id="agent-sources" aria-label="Documentation sources"></ul>
-<small>Measurements and estimates are saved locally. Audio files are processed in memory.</small>
+<small>Measurements and estimates are saved locally. Uploaded recordings are discarded after analysis.</small>
 <small id="score-note" hidden>Research estimate based on ten self-reported MDS-UPDRS Part II items. Treat it as an exploratory survey subtotal.</small>
 </main>
 <script>
@@ -202,7 +203,7 @@ function pcmWav(audio) {
 
 recordButton.addEventListener('click', async () => {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-    micStatus.textContent = 'Microphone recording is unavailable here. You can upload a WAV.';
+    micStatus.textContent = 'Microphone recording is unavailable here. You can upload an audio file.';
     return;
   }
   recordButton.disabled = true;
@@ -231,7 +232,7 @@ recordButton.addEventListener('click', async () => {
         form.elements.audio.value = '';
         micStatus.textContent = 'Recording ready. Choose the date and analyze.';
       } catch {
-        micStatus.textContent = 'The recording could not be prepared. Try again or upload a WAV.';
+        micStatus.textContent = 'The recording could not be prepared. Try again or upload an audio file.';
       } finally {
         if (context) await context.close().catch(() => {});
         recordButton.disabled = false;
@@ -250,8 +251,8 @@ recordButton.addEventListener('click', async () => {
     recordButton.disabled = false;
     analyzeButton.disabled = false;
     micStatus.textContent = error.name === 'NotAllowedError'
-      ? 'Microphone permission was declined. You can upload a WAV instead.'
-      : 'Could not start the microphone. Check your input device or upload a WAV.';
+      ? 'Microphone permission was declined. You can upload an audio file instead.'
+      : 'Could not start the microphone. Check your input device or upload an audio file.';
   }
 });
 
@@ -262,7 +263,7 @@ stopButton.addEventListener('click', () => {
 form.elements.audio.addEventListener('change', () => {
   if (form.elements.audio.files.length) {
     micWav = null;
-    micStatus.textContent = 'Uploaded WAV selected.';
+    micStatus.textContent = 'Audio file selected.';
   }
 });
 form.addEventListener('submit', async (event) => {
@@ -271,19 +272,20 @@ form.addEventListener('submit', async (event) => {
   const recording = form.elements.audio.files[0] ?? micWav;
   const button = analyzeButton;
   if (!recording) {
-    result.textContent = 'Record with the microphone or choose a WAV.';
+    result.textContent = 'Record with the microphone or choose an audio file.';
     return;
   }
   if (recording.size > MAX_BYTES) {
-    result.textContent = 'Choose a WAV file no larger than 16 MiB.';
+    result.textContent = 'Choose an audio file no larger than 16 MiB.';
     return;
   }
   button.disabled = true;
   result.textContent = 'Analyzing…';
   try {
-    const response = await fetch('/analyze', {
-      method: 'POST', headers: {'Content-Type': 'application/octet-stream', 'X-Session-Date': date}, body: recording
-    });
+    const extension = recording.name?.split('.').pop().toLowerCase();
+    const headers = {'Content-Type': 'application/octet-stream', 'X-Session-Date': date};
+    if (extension === 'm4a' || extension === 'mp3') headers['X-Audio-Format'] = extension;
+    const response = await fetch('/analyze', {method: 'POST', headers, body: recording});
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
     const measurements = features.map(feature => {
@@ -391,12 +393,22 @@ class VoiceTrackerHandler(DemoHandler):
                 raise ValueError("Choose a valid session date.") from exc
             size = int(self.headers.get("Content-Length", 0))
             if not 0 < size <= MAX_UPLOAD:
-                raise ValueError("Upload one WAV file no larger than 16 MiB.")
+                raise ValueError("Upload one audio file no larger than 16 MiB.")
             self.connection.settimeout(15)
             payload = self.rfile.read(size)
             if len(payload) != size:
                 raise ValueError("The upload was incomplete.")
-            values = audio_features(BytesIO(payload))
+            audio_format = self.headers.get("X-Audio-Format", "wav").lower()
+            if audio_format == "wav":
+                values = audio_features(BytesIO(payload))
+            elif audio_format in {"m4a", "mp3"}:
+                # Use a seekable file for M4A recordings with metadata at the end.
+                with NamedTemporaryFile(suffix=f".{audio_format}") as audio:
+                    audio.write(payload)
+                    audio.flush()
+                    values = audio_features(audio.name)
+            else:
+                raise ValueError("Upload a PCM WAV, M4A, or MP3 file.")
             result = dict(zip(FEATURES, map(float, values)))
             if self.model is not None:
                 result.update(explain_single_model(self.model, values))
@@ -408,9 +420,12 @@ class VoiceTrackerHandler(DemoHandler):
         except sqlite3.Error:
             self.reply(500, "application/json", b'{"error":"Could not save the session."}')
             return
+        except RuntimeError as exc:
+            self.reply(503, "application/json", json.dumps({"error": str(exc)}).encode())
+            return
         except (OSError, ValueError, EOFError, wave.Error) as exc:
             self.reply(400, "application/json",
-                       json.dumps({"error": str(exc) or "Use a valid PCM WAV file."}).encode())
+                       json.dumps({"error": str(exc) or "Use a valid PCM WAV, M4A, or MP3 file."}).encode())
             return
         self.reply(200, "application/json", json.dumps(result).encode())
 

@@ -173,7 +173,7 @@ recordings relate to the same dose.
 ### Prepare a small training cohort
 
 Python 3.10 or later is required. Install FFmpeg on your PATH if you plan to
-use Synapse M4A files. The demo accepts PCM WAV files.
+use M4A or MP3 audio. The demo accepts PCM WAV files.
 
 ```sh
 python3 -m venv .venv
@@ -223,7 +223,7 @@ python parkinsons_voice_tracker.py --port 8001 --model models/before_model.json
 ```
 
 Open [the voice tracker](http://127.0.0.1:8001/) and record a sustained
-vowel with the microphone or upload one PCM WAV. Enter the session date
+vowel with the microphone or upload one PCM WAV, M4A, or MP3. Enter the session date
 and analyze. The tracker displays all seven acoustic measurements and,
 with a model loaded, the estimated survey subtotal and up to three signed
 feature contributions. The contributions show how the ridge model
@@ -313,7 +313,7 @@ The training script requires no pairing or medication fields.
 python parkinsons_model_v2.py train --survey private/MDS-UPDRS-survey.csv \
   --voice private/voice_single_selected.tsv --audio-root private/audio_core \
   --sqlite-out private/ridge_v2_single/cohort.sqlite --out private/ridge_v2_single
-python parkinsons_model_v2.py predict --model models/before_model.json --wav voice.wav
+python parkinsons_model_v2.py predict --model models/before_model.json --audio voice.m4a
 ```
 
 The v2 SQL schema [`single_voice_training.sql`](single_voice_training.sql)
