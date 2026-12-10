@@ -1,6 +1,7 @@
 
 """FastAPI service for the Parkinson's voice research prototype."""
-
+from pydantic import BaseModel, Field
+from agent import respond as agent_respond
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
@@ -35,7 +36,10 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
-
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    session_id: str
+    
 allowed_origins = [
     origin.strip()
     for origin in os.getenv("FRONTEND_ORIGINS", "http://localhost:5173").split(",")
@@ -122,3 +126,33 @@ async def analyze_voice(file: UploadFile = File(...)):
             status_code=500,
             detail=f"{type(exc).__name__}: {str(exc)}"
         ) from exc
+        
+@app.post("/api/chat")
+async def chat(request: ChatRequest):
+
+    session = SESSION_CONTEXT.get(request.session_id)
+
+    if session is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Session not found. Please upload a recording first."
+        )
+
+    try:
+        response = await run_in_threadpool(
+            agent_respond,
+            request.message,
+            [session],
+        )
+
+        return {
+            "response": response,
+            "session_id": request.session_id,
+        }
+
+    except Exception:
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to generate a chatbot response."
+        )
