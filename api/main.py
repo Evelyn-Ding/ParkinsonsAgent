@@ -195,10 +195,10 @@ async def analyze_voice(
 
     audio_suffix = Path(file.filename or "").suffix.lower()
 
-    if audio_suffix not in {".wav", ".m4a", ".mp3"}:
+    if audio_suffix not in {".wav", ".m4a", ".mp3", ".webm"}:
         raise HTTPException(
             status_code=400,
-            detail="Please upload a WAV, M4A, or MP3 recording.",
+            detail="Please upload a WAV, M4A, MP3, or WebM recording.",
         )
 
     audio_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
