@@ -13,3 +13,7 @@ __pycache__/
 *.tsv
 *.sqlite
 *.sqlite3
+
+/Evelyns_initial_analysis_mpower/audios/
+/Evelyns_initial_analysis_mpower/playback_audios_patient_1.html
+/Evelyns_initial_analysis_mpower/exploratory_analysis/legacy_combined_preview.html

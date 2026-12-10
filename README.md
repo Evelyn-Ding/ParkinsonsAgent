@@ -14,7 +14,6 @@ of the layout is easy to scan.
 ```text
 ParkinsonsAgent/
 ├── Evelyns_initial_analysis_mpower/            # Original one-participant exploratory study
-│   ├── audios/                                 # 120 original M4A files from 60 pairs
 │   ├── exploratory_analysis/                   # Original scripts, results, and figures
 │   │   ├── analyze_medication_pairs.py         # Extract and summarize paired features
 │   │   ├── build_voice_results.py              # Prepare voice results for display
@@ -30,7 +29,6 @@ ParkinsonsAgent/
 │   │   └── requirements.txt                    # Dependencies for the historical scripts
 │   ├── feature_extraction_analysis.html        # Interactive plots and feature summaries
 │   ├── methdology_for_selecting_patients.html  # Historical selection and matching methods
-│   ├── playback_audios_patient_1.html          # Historical paired-audio playback
 │   └── README.md                               # Guide to the historical analysis
 ├── lovable/                                    # Adapter and setup guide for the Lovable frontend
 │   ├── README.md                               # How to connect the two projects locally
@@ -131,11 +129,10 @@ outside the selected cohort remains unverified.
 
 Download this repository with **Code → Download ZIP**, then extract it. Open the .html files in a browser.
 
-- [playback_audios_patient_1.html](Evelyns_initial_analysis_mpower/playback_audios_patient_1.html): patient metadata and 60 pairs with inline audio playback.
 - [methdology_for_selecting_patients.html](Evelyns_initial_analysis_mpower/methdology_for_selecting_patients.html): SQL selection, participant matching, feature definitions, and replication plan.
 - [feature_extraction_analysis.html](Evelyns_initial_analysis_mpower/feature_extraction_analysis.html): both plot styles, feature summaries, and conclusions.
 
-Keep the directory structure intact so relative audio and image links work. The bundle contains 120 main audio recordings (about 159 MB uncompressed), plus plots and metadata. The separate local ZIP is not committed.
+Keep the directory structure intact so the image links work. Raw recordings and the playback page are kept locally under the applicable Synapse access restrictions.
 
 ## Scope of the original exploratory analysis
 
