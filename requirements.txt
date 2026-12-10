@@ -3,3 +3,4 @@ pdfplumber>=0.11,<1
 fastapi
 uvicorn[standard]
 python-multipart
+supabase>=2.0,<3
