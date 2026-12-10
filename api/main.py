@@ -85,14 +85,26 @@ async def analyze_voice(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="The uploaded file is empty.")
 
     try:
-        result = analyze_recording(audio_bytes, MODEL)
+        internal_result = analyze_recording_internal(audio_bytes, MODEL)
+
+        # Create a unique session ID.
+        session_id = str(uuid.uuid4())
+
+        # Store the complete result privately for backend chatbot use.
+        SESSION_CONTEXT[session_id] = {
+            "modality": "voice",
+            "measurements": internal_result["measurements"],
+            "contributors": internal_result["contributors"],
+            "estimated_subtotal": internal_result["estimated_subtotal"],
+        }
+
+        # Return only approved information to the frontend.
         return {
             "status": "success",
-            **result,
-            "notice": (
-                "Research-prototype acoustic analysis. "
-                "This is not a clinical diagnosis."
-            ),
+            "session_id": session_id,
+            "measurements": internal_result["measurements"],
+            "contributors": internal_result["contributors"],
+            "notice": "Research-prototype acoustic analysis. This is not a clinical diagnosis."
         }
 
     except (ValueError, OSError, EOFError) as exc:
