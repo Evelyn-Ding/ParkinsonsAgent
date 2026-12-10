@@ -3,9 +3,11 @@
 
 import json
 import os
-from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 from io import BytesIO
-from tempfile import NamedTemporaryFile
+from pathlib import Path
 
 import numpy as np
 
@@ -56,19 +58,43 @@ def load_model():
 
     return model
 
+def load_audio_features(audio_bytes, audio_suffix):
+    """Decode WAV, M4A, or MP3 audio and extract model features."""
 
+    if audio_suffix == ".wav":
+        return audio_features(BytesIO(audio_bytes))
+
+    if audio_suffix not in {".m4a", ".mp3"}:
+        raise ValueError("Unsupported audio format.")
+
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError("FFmpeg is required for M4A and MP3 uploads.")
+
+    with tempfile.TemporaryDirectory() as temp_dir:
+        input_path = Path(temp_dir) / f"input{audio_suffix}"
+        output_path = Path(temp_dir) / "converted.wav"
+
+        input_path.write_bytes(audio_bytes)
+
+        result = subprocess.run(
+            [
+                "ffmpeg", "-v", "error", "-y",
+                "-i", str(input_path),
+                "-c:a", "pcm_s16le",
+                str(output_path),
+            ],
+            capture_output=True,
+            text=True,
+        )
+
+        if result.returncode != 0:
+            raise ValueError("Could not decode the audio file.")
+
+        return audio_features(str(output_path))
+        
 def analyze_recording_internal(audio_bytes, model, *, audio_suffix=".wav"):
     """Return analysis data for backend use, including the private estimate."""
-    if audio_suffix == ".wav":
-        features = audio_features(BytesIO(audio_bytes))
-    elif audio_suffix in {".m4a", ".mp3"}:
-        # M4A metadata can be at the end of the file, so FFmpeg needs seekable input.
-        with NamedTemporaryFile(suffix=audio_suffix) as audio_file:
-            audio_file.write(audio_bytes)
-            audio_file.flush()
-            features = audio_features(audio_file.name)
-    else:
-        raise ValueError("Please upload a PCM WAV, M4A, or MP3 recording.")
+    features = load_audio_features(audio_bytes, audio_suffix)
 
     mean = np.asarray(model["mean"], dtype=float)
     scale = np.asarray(model["scale"], dtype=float)
