@@ -64,7 +64,7 @@ def load_audio_features(audio_bytes, audio_suffix):
     if audio_suffix == ".wav":
         return audio_features(BytesIO(audio_bytes))
 
-    if audio_suffix not in {".m4a", ".mp3"}:
+    if audio_suffix not in {".m4a", ".mp3", ".webm"}:
         raise ValueError("Unsupported audio format.")
 
     if not shutil.which("ffmpeg"):
