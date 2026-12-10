@@ -1,27 +1,26 @@
-
 """FastAPI service for the Parkinson's voice research prototype."""
-from pydantic import BaseModel, Field
-from agent import respond as agent_respond
-from contextlib import asynccontextmanager
+
 import os
-from pathlib import Path
 import traceback
 import uuid
 import wave
-MODEL = None
-# Temporary backend-only session storage for local testing.
-# Never return these records directly to the frontend.
-SESSION_CONTEXT = {}
+from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from agent import respond as agent_respond
 from api.prediction import analyze_recording_internal, load_model
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 MODEL = None
-
+# Temporary backend-only session storage for local testing.
+# Never return these records directly to the frontend.
+SESSION_CONTEXT = {}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -36,10 +35,11 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
-    session_id: str
-    
+    session_id: str = Field(min_length=1, max_length=128)
+
 allowed_origins = [
     origin.strip()
     for origin in os.getenv("FRONTEND_ORIGINS", "http://localhost:5173").split(",")
@@ -127,6 +127,7 @@ async def analyze_voice(file: UploadFile = File(...)):
             detail=f"{type(exc).__name__}: {str(exc)}"
         ) from exc
         
+
 @app.post("/api/chat")
 async def chat(request: ChatRequest):
 
@@ -139,15 +140,17 @@ async def chat(request: ChatRequest):
         )
 
     try:
-        response = await run_in_threadpool(
+        result = await run_in_threadpool(
             agent_respond,
             request.message,
             [session],
         )
 
         return {
-            "response": response,
+            "status": "success",
             "session_id": request.session_id,
+            "response": result["summary"],
+            "sources": result["sources"],
         }
 
     except Exception:
