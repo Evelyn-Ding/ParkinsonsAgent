@@ -1,0 +1,98 @@
+
+"""FastAPI service for the Parkinson's voice research prototype."""
+
+from contextlib import asynccontextmanager
+import os
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+
+from api.prediction import analyze_recording, load_model
+
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+
+MODEL = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global MODEL
+    MODEL = load_model()
+    yield
+    MODEL = None
+
+
+app = FastAPI(
+    title="Parkinson's Voice Analysis API",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv("FRONTEND_ORIGINS", "http://localhost:5173").split(",")
+    if origin.strip()
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "Authorization"],
+)
+
+
+@app.get("/")
+def root():
+    return {"status": "running", "service": "voice-analysis-api"}
+
+
+@app.get("/health")
+def health():
+    return {"status": "healthy", "model_loaded": MODEL is not None}
+
+
+@app.post("/api/voice/analyze")
+async def analyze_voice(file: UploadFile = File(...)):
+    if MODEL is None:
+        raise HTTPException(status_code=503, detail="Model is not loaded.")
+
+    if not file.filename or not file.filename.lower().endswith(".wav"):
+        raise HTTPException(
+            status_code=400,
+            detail="Please upload a WAV recording.",
+        )
+
+    audio_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
+
+    if len(audio_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="Recording exceeds the 10 MB upload limit.",
+        )
+
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="The uploaded file is empty.")
+
+    try:
+        result = analyze_recording(audio_bytes, MODEL)
+        return {
+            "status": "success",
+            **result,
+            "notice": (
+                "Research-prototype acoustic analysis. "
+                "This is not a clinical diagnosis."
+            ),
+        }
+
+    except (ValueError, OSError, EOFError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    except Exception as exc:
+        # Avoid returning internal model or server details to the client.
+        raise HTTPException(
+            status_code=500,
+            detail="The recording could not be analyzed.",
+        ) from exc
