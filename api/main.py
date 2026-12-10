@@ -3,12 +3,20 @@
 
 from contextlib import asynccontextmanager
 import os
+import uuid
+MODEL = None
+# Temporary backend-only session storage for local testing.
+# Never return these records directly to the frontend.
+SESSION_CONTEXT = {}
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.prediction import analyze_recording, load_model
-
+from api.prediction import (
+    analyze_recording,
+    analyze_recording_internal,
+    load_model,
+)
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
