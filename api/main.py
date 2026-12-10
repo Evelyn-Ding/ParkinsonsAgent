@@ -112,6 +112,8 @@ async def analyze_voice(file: UploadFile = File(...)):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     except Exception as exc:
+        print("ANALYSIS ERROR:", repr(exc), flush=True)
+        import traceback
         traceback.print_exc()
         raise HTTPException(
             status_code=500,
