@@ -56,14 +56,8 @@ def load_model():
     return model
 
 
-def analyze_recording(audio_bytes, model):
-    """
-    Extract features and calculate the model output internally.
-
-    Only acoustic measurements and sanitized contributor descriptions
-    are returned. The numerical prediction and raw contributions
-    are deliberately excluded from the returned object.
-    """
+def analyze_recording_internal(audio_bytes, model):
+    """Return analysis data for backend use, including the private estimate."""
     features = audio_features(BytesIO(audio_bytes))
 
     mean = np.asarray(model["mean"], dtype=float)
@@ -73,7 +67,6 @@ def analyze_recording(audio_bytes, model):
     standardized = (features - mean) / scale
     contributions = standardized * coefficients
 
-    # Calculate internally; never return or persist this value.
     internal_prediction = float(np.clip(
         float(model["intercept"]) + float(contributions.sum()),
         0,
@@ -91,12 +84,10 @@ def analyze_recording(audio_bytes, model):
 
     for rank, (index, contribution) in enumerate(ranked[:3]):
         contribution = float(contribution)
-
         if contribution == 0:
             continue
 
         feature_name = FEATURES[index]
-
         contributors.append({
             "feature": feature_name,
             "label": FEATURE_LABELS.get(feature_name, feature_name),
@@ -110,4 +101,16 @@ def analyze_recording(audio_bytes, model):
             for name, value in zip(FEATURES, features)
         },
         "contributors": contributors,
+        # PRIVATE: backend only. Never send this to the frontend.
+        "estimated_subtotal": internal_prediction,
+    }
+
+
+def analyze_recording(audio_bytes, model):
+    """Return only data approved for the public API."""
+    internal_result = analyze_recording_internal(audio_bytes, model)
+
+    return {
+        "measurements": internal_result["measurements"],
+        "contributors": internal_result["contributors"],
     }
