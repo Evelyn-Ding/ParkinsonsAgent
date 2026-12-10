@@ -3,14 +3,17 @@
 
 from contextlib import asynccontextmanager
 import os
+from pathlib import Path
 import traceback
 import uuid
+import wave
 MODEL = None
 # Temporary backend-only session storage for local testing.
 # Never return these records directly to the frontend.
 SESSION_CONTEXT = {}
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from api.prediction import analyze_recording_internal, load_model
 
@@ -63,10 +66,11 @@ async def analyze_voice(file: UploadFile = File(...)):
     if MODEL is None:
         raise HTTPException(status_code=503, detail="Model is not loaded.")
 
-    if not file.filename or not file.filename.lower().endswith(".wav"):
+    audio_suffix = Path(file.filename or "").suffix.lower()
+    if audio_suffix not in {".wav", ".m4a", ".mp3"}:
         raise HTTPException(
             status_code=400,
-            detail="Please upload a WAV recording.",
+            detail="Please upload a PCM WAV, M4A, or MP3 recording.",
         )
 
     audio_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
@@ -81,7 +85,9 @@ async def analyze_voice(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="The uploaded file is empty.")
 
     try:
-        internal_result = analyze_recording_internal(audio_bytes, MODEL)
+        internal_result = await run_in_threadpool(
+            analyze_recording_internal, audio_bytes, MODEL, audio_suffix=audio_suffix
+        )
 
         # Create a unique session ID.
         session_id = str(uuid.uuid4())
@@ -103,7 +109,10 @@ async def analyze_voice(file: UploadFile = File(...)):
             "notice": "Research-prototype acoustic analysis. This is not a clinical diagnosis."
         }
 
-    except (ValueError, OSError, EOFError) as exc:
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    except (ValueError, OSError, EOFError, wave.Error) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     except Exception as exc:

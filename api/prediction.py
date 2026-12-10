@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 from io import BytesIO
+from tempfile import NamedTemporaryFile
 
 import numpy as np
 
@@ -56,9 +57,18 @@ def load_model():
     return model
 
 
-def analyze_recording_internal(audio_bytes, model):
+def analyze_recording_internal(audio_bytes, model, *, audio_suffix=".wav"):
     """Return analysis data for backend use, including the private estimate."""
-    features = audio_features(BytesIO(audio_bytes))
+    if audio_suffix == ".wav":
+        features = audio_features(BytesIO(audio_bytes))
+    elif audio_suffix in {".m4a", ".mp3"}:
+        # M4A metadata can be at the end of the file, so FFmpeg needs seekable input.
+        with NamedTemporaryFile(suffix=audio_suffix) as audio_file:
+            audio_file.write(audio_bytes)
+            audio_file.flush()
+            features = audio_features(audio_file.name)
+    else:
+        raise ValueError("Please upload a PCM WAV, M4A, or MP3 recording.")
 
     mean = np.asarray(model["mean"], dtype=float)
     scale = np.asarray(model["scale"], dtype=float)
@@ -106,9 +116,9 @@ def analyze_recording_internal(audio_bytes, model):
     }
 
 
-def analyze_recording(audio_bytes, model):
+def analyze_recording(audio_bytes, model, *, audio_suffix=".wav"):
     """Return only data approved for the public API."""
-    internal_result = analyze_recording_internal(audio_bytes, model)
+    internal_result = analyze_recording_internal(audio_bytes, model, audio_suffix=audio_suffix)
 
     return {
         "measurements": internal_result["measurements"],

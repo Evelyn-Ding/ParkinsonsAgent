@@ -319,9 +319,21 @@ python parkinsons_model_v2.py predict --model models/before_model.json --audio v
 The v2 SQL schema [`single_voice_training.sql`](single_voice_training.sql)
 links one usable recording to one survey visit. Training saves one
 `before_model.json` weight file and `metrics.json`. The demo loads a
-single-recording model and continues to accept one WAV.
+single-recording model and accepts one PCM WAV, M4A, or MP3.
 
 Use **Create report for doctor** to open a printable summary with the
 latest measurements, changes since the first saved session, and the
 session history. For the existing Lovable frontend, see the
 [local integration instructions and API adapter](lovable/README.md).
+
+
+### FastAPI voice upload
+
+Send one PCM WAV, M4A, or MP3 (up to 10 MB) as the multipart field
+`file` to `POST /api/voice/analyze`. Keep the audio file extension on the
+upload filename. The API server needs FFmpeg on its PATH for M4A and MP3.
+
+```sh
+uvicorn api.main:app
+curl -F 'file=@recording.m4a' http://localhost:8000/api/voice/analyze
+```
