@@ -1,2 +1,5 @@
 numpy>=1.26,<3
 pdfplumber>=0.11,<1
+fastapi
+uvicorn[standard]
+python-multipart
