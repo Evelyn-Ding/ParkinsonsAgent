@@ -4,6 +4,7 @@
 import os
 import traceback
 import uuid
+from typing import Literal
 import wave
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -50,12 +51,14 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
 
 class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=4000)
-    session_id: str = Field(min_length=1, max_length=128)
-
-
+    messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+    
 allowed_origins = [
     origin.strip()
     for origin in os.getenv("FRONTEND_ORIGINS", "http://localhost:5173").split(",")
@@ -234,7 +237,46 @@ def load_owned_session(user_id: str, session_id: str) -> list[dict]:
 
     return all_sessions
 
+def load_owned_sessions(user_id: str) -> list[dict]:
+    """Load all voice and tapping sessions belonging to this user."""
 
+    voice_sessions = _fetch_user_sessions("voice_sessions", user_id)
+    tapping_sessions = _fetch_user_sessions("tap_sessions", user_id)
+
+    # Load private estimates internally for voice sessions only.
+    # These must never be returned to the frontend.
+    private_estimates = {}
+
+    voice_ids = [
+        row["id"]
+        for row in voice_sessions
+        if row.get("id")
+    ]
+
+    for start in range(0, len(voice_ids), 100):
+        batch_ids = voice_ids[start:start + 100]
+
+        private_result = (
+            SUPABASE.table("voice_session_private")
+            .select("session_id, estimated_subtotal")
+            .in_("session_id", batch_ids)
+            .execute()
+        )
+
+        for row in private_result.data or []:
+            private_estimates[row["session_id"]] = row["estimated_subtotal"]
+
+    for session in voice_sessions:
+        session["modality"] = "voice"
+        session["estimated_subtotal"] = private_estimates.get(session["id"])
+
+    for session in tapping_sessions:
+        session["modality"] = "tapping"
+
+    all_sessions = voice_sessions + tapping_sessions
+    all_sessions.sort(key=_session_date)
+
+    return all_sessions
 
 @app.get("/")
 def root():
@@ -373,45 +415,59 @@ def build_activity_summary(sessions):
 
     return summary
 
+
 @app.post("/api/chat")
 async def chat(
     request: ChatRequest,
     authorization: str | None = Header(default=None),
 ):
     if SUPABASE is None:
-        raise HTTPException(status_code=503, detail="Service is not ready.")
-
-    user_id = await run_in_threadpool(authenticate_user, authorization)
-
-    try:
-        session = await run_in_threadpool(
-            load_owned_session,
-            user_id,
-            request.session_id,
+        raise HTTPException(
+            status_code=503,
+            detail="Service is not ready.",
         )
 
-        activity_summary = build_activity_summary(session)
+    user_id = await run_in_threadpool(
+        authenticate_user,
+        authorization,
+    )
+
+    try:
+        # Retrieve only this authenticated user's data.
+        sessions = await run_in_threadpool(
+            load_owned_sessions,
+            user_id,
+        )
+
+        activity_summary = build_activity_summary(sessions)
+
         print("CHAT ACTIVITY SUMMARY:", activity_summary)
-        
+
+        # Preserve the conversation's user/assistant turns.
+        conversation = "\n\n".join(
+            f"{item.role.capitalize()}: {item.content}"
+            for item in request.messages
+        )
+
         result = await run_in_threadpool(
             agent_respond,
-            request.message,
-            session,
+            conversation,
+            sessions,
             activity_summary,
         )
 
-        # The agent's existing score-protection safeguards remain in place.
         return {
             "status": "success",
-            "session_id": request.session_id,
             "response": result["summary"],
             "sources": result["sources"],
         }
 
     except HTTPException:
         raise
+
     except Exception:
         traceback.print_exc()
+
         raise HTTPException(
             status_code=500,
             detail="Unable to generate a chatbot response.",
