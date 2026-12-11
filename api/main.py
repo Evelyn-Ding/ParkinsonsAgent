@@ -132,41 +132,107 @@ def save_analysis(user_id: str, internal_result: dict) -> str:
     return session_id
 
 
-def load_owned_session(user_id: str, session_id: str) -> dict:
-    """Load a session only after confirming that it belongs to the user."""
+
+def _fetch_user_sessions(table: str, user_id: str) -> list[dict]:
+    """Fetch every session belonging to one authenticated user, in pages."""
+
+    rows = []
+    page_size = 1000
+    offset = 0
+
+    while True:
+        result = (
+            SUPABASE.table(table)
+            .select("*")
+            .eq("user_id", user_id)
+            .range(offset, offset + page_size - 1)
+            .execute()
+        )
+
+        batch = result.data or []
+        rows.extend(batch)
+
+        if len(batch) < page_size:
+            break
+
+        offset += page_size
+
+    return rows
+
+
+def _session_date(session: dict) -> str:
+    """Return the best available timestamp for chronological sorting."""
+
+    for field in ("recorded_at", "created_at", "completed_at", "timestamp", "date"):
+        value = session.get(field)
+        if value:
+            return str(value)
+
+    return ""
+
+
+def load_owned_session(user_id: str, session_id: str) -> list[dict]:
+    """Verify the selected session, then load the user's complete history."""
 
     try:
         parsed_id = str(uuid.UUID(session_id))
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid session ID.")
 
-    result = (
+    # First verify that the requested session belongs to this user.
+    selected_result = (
         SUPABASE.table("voice_sessions")
-        .select("id, user_id, modality, measurements, contributors")
+        .select("*")
         .eq("id", parsed_id)
         .eq("user_id", user_id)
         .execute()
     )
 
-    if not result.data:
+    if not selected_result.data:
         raise HTTPException(status_code=404, detail="Session not found.")
 
-    session = result.data[0]
+    # Retrieve all historical voice and tapping sessions for this user.
+    voice_sessions = _fetch_user_sessions("voice_sessions", user_id)
+    tapping_sessions = _fetch_user_sessions("tap_sessions", user_id)
 
-    private_result = (
-        SUPABASE.table("voice_session_private")
-        .select("estimated_subtotal")
-        .eq("session_id", parsed_id)
-        .execute()
-    )
+    # Retrieve private estimates for voice sessions only.
+    # These remain backend-only and are never returned to the frontend.
+    private_estimates = {}
 
-    if not private_result.data:
-        raise HTTPException(status_code=500, detail="Private session context is unavailable.")
+    voice_ids = [row["id"] for row in voice_sessions if row.get("id")]
 
-    # This value is used internally by the chatbot only.
-    session["estimated_subtotal"] = private_result.data[0]["estimated_subtotal"]
+    for start in range(0, len(voice_ids), 100):
+        batch_ids = voice_ids[start:start + 100]
 
-    return session
+        private_result = (
+            SUPABASE.table("voice_session_private")
+            .select("session_id, estimated_subtotal")
+            .in_("session_id", batch_ids)
+            .execute()
+        )
+
+        for row in private_result.data or []:
+            private_estimates[row["session_id"]] = row["estimated_subtotal"]
+
+    if parsed_id not in private_estimates:
+        raise HTTPException(
+            status_code=500,
+            detail="Private session context is unavailable.",
+        )
+
+    for session in voice_sessions:
+        session["modality"] = "voice"
+        session["estimated_subtotal"] = private_estimates.get(session["id"])
+
+    for session in tapping_sessions:
+        session["modality"] = "tapping"
+
+    # Combine and sort the two modalities chronologically.
+    all_sessions = voice_sessions + tapping_sessions
+    all_sessions.sort(key=_session_date)
+
+    return all_sessions
+
 
 
 @app.get("/")
@@ -266,7 +332,7 @@ async def chat(
         result = await run_in_threadpool(
             agent_respond,
             request.message,
-            [session],
+            session,
         )
 
         # The agent's existing score-protection safeguards remain in place.
