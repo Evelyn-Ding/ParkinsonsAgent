@@ -347,8 +347,6 @@ def respond(message, sessions):
     modality_names = sorted({session["modality"] for session in session_context})
     query = " ".join((
         message[:2000],
-        "mPower voice and tapping data dictionaries, task definitions, feature meaning, "
-        "survey labels, personal baseline and longitudinal change",
         " ".join(modality_names),
         " ".join(feature_names),
     ))
