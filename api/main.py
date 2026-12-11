@@ -7,7 +7,8 @@ import uuid
 import wave
 from contextlib import asynccontextmanager
 from pathlib import Path
-
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
@@ -311,6 +312,66 @@ async def analyze_voice(
         traceback.print_exc()
         raise HTTPException(status_code=500, detail="Unable to analyze and save the recording.") from exc
 
+def build_activity_summary(sessions):
+    """Calculate recording activity for the current day."""
+
+    today = datetime.now(
+        ZoneInfo("America/New_York")
+    ).date()
+
+    summary = {
+        "today": today.isoformat(),
+        "timezone": "America/New_York",
+        "recordings_today": {
+            "voice": 0,
+            "tapping": 0,
+        },
+        "total_recordings": {
+            "voice": 0,
+            "tapping": 0,
+        },
+    }
+
+    for session in sessions:
+        modality = session.get("modality")
+
+        if modality not in {"voice", "tapping"}:
+            continue
+
+        summary["total_recordings"][modality] += 1
+
+        timestamp = (
+            session.get("recorded_at")
+            or session.get("created_at")
+            or session.get("completed_at")
+            or session.get("timestamp")
+            or session.get("date")
+        )
+
+        if not timestamp:
+            continue
+
+        try:
+            recorded_at = datetime.fromisoformat(
+                str(timestamp).replace("Z", "+00:00")
+            )
+
+            if recorded_at.tzinfo is None:
+                recorded_at = recorded_at.replace(
+                    tzinfo=ZoneInfo("UTC")
+                )
+
+            local_date = recorded_at.astimezone(
+                ZoneInfo("America/New_York")
+            ).date()
+
+            if local_date == today:
+                summary["recordings_today"][modality] += 1
+
+        except (ValueError, TypeError):
+            continue
+
+    return summary
 
 @app.post("/api/chat")
 async def chat(
@@ -329,10 +390,13 @@ async def chat(
             request.session_id,
         )
 
+        activity_summary = build_activity_summary(session)
+        
         result = await run_in_threadpool(
             agent_respond,
             request.message,
             session,
+            activity_summary,
         )
 
         # The agent's existing score-protection safeguards remain in place.
