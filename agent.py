@@ -212,23 +212,6 @@ def retrieve_documentation(query, docs_dir=DEFAULT_DOCS, limit=6):
 def _finite_number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
-
-def _session_features(session):
-    """Read aggregate numeric features only; ignore IDs, dates, and raw event arrays."""
-    features = session.get("features") or session.get("measurements")
-    if isinstance(features, dict):
-        return {key: float(value) for key, value in features.items()
-                if isinstance(key, str) and _finite_number(value)}
-    return {key: float(session[key]) for key in VOICE_FEATURES
-            if key in session and _finite_number(session[key])}
-
-
-def _session_context(sessions):
-    """Build per-modality baseline deltas from one caller-scoped user's rows."""
-    grouped = {"voice": [], "tapping": []}
-    for session in sessions:
-        if session.get("valid", True) is False:
-            continue
         modality = str(session.get("modality", session.get("session_type", "voice"))).casefold()
         if modality not in grouped:
             continue
@@ -237,29 +220,105 @@ def _session_context(sessions):
             continue
         grouped[modality].append((features, session.get("estimated_subtotal")))
 
+
+def _session_features(session):
+    """Extract finite numeric measurements without including identifiers or timestamps."""
+
+    features = session.get("features") or session.get("measurements")
+
+    if isinstance(features, dict):
+        return {
+            key: float(value)
+            for key, value in features.items()
+            if isinstance(key, str) and _finite_number(value)
+        }
+
+    # Support tapping measurements stored in individual database columns.
+    excluded = {
+        "id", "user_id", "session_id", "recorded_at",
+        "created_at", "completed_at", "timestamp", "date",
+        "valid", "modality", "session_type",
+    }
+
+    return {
+        key: float(value)
+        for key, value in session.items()
+        if key not in excluded
+        and isinstance(key, str)
+        and _finite_number(value)
+    }
+
+
+def _session_context(sessions):
+    """Build chronological per-modality history and baseline comparisons."""
+
+    grouped = {"voice": [], "tapping": []}
+
+    for session in sessions:
+        if session.get("valid", True) is False:
+            continue
+
+        modality = str(
+            session.get("modality", session.get("session_type", "voice"))
+        ).casefold()
+
+        if modality not in grouped:
+            continue
+
+        features = _session_features(session)
+
+        if not features:
+            continue
+
+        grouped[modality].append({
+            "features": features,
+            "date": (
+                session.get("recorded_at")
+                or session.get("created_at")
+                or session.get("completed_at")
+                or session.get("timestamp")
+                or session.get("date")
+            ),
+            "estimate": session.get("estimated_subtotal"),
+        })
+
     context = []
+
     for modality, rows in grouped.items():
         if not rows:
             continue
-        baseline = rows[0][0]
-        # Keep the baseline plus the latest 11 sessions while computing deltas
-        # against the true first valid session for that modality.
+
+        # The caller supplies sessions in chronological order.
+        baseline = rows[0]["features"]
+
+        # Retain the first valid session and latest 11 sessions.
         selected = rows if len(rows) <= 12 else [rows[0], *rows[-11:]]
-        for index, (features, estimate) in enumerate(selected, start=1):
+
+        for index, row in enumerate(selected, start=1):
+            features = row["features"]
+
             deltas = {
                 key: round(value - baseline[key], 6)
                 for key, value in features.items()
                 if key in baseline
             }
+
             record = {
                 "modality": modality,
                 "session_number": index,
+                "date": row["date"],
                 "measurements": features,
                 "change_from_first_session": deltas,
             }
-            if modality == "voice" and _finite_number(estimate):
-                record["exploratory_voice_survey_subtotal"] = float(estimate)
+
+            # Private voice estimate remains available internally only.
+            if modality == "voice" and _finite_number(row["estimate"]):
+                record["exploratory_voice_survey_subtotal"] = float(
+                    row["estimate"]
+                )
+
             context.append(record)
+
     return context
 
 
@@ -323,7 +382,13 @@ def respond(message, sessions):
 
             "Explain only the session measurements and model outputs provided. "
             "Each modality has its own personal baseline, defined as that user's "
-            "first valid session; the supplied changes are relative to that baseline. "
+            "first valid session. The supplied changes are relative to that baseline. "
+            "Use session dates to describe the order and timing of observations. "
+            "Compare voice measurements only with other voice measurements, and "
+            "tapping measurements only with other tapping measurements. "
+            "Describe observed measurement changes cautiously; do not interpret "
+            "them as proof of disease progression or clinical improvement. "
+            "Do not claim a trend when there are too few observations. "
 
             "The available predictive model is voice-only. Its predicted subtotal "
             "is private internal context and may be used only to inform qualitative "
