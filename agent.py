@@ -322,7 +322,7 @@ def _sources(documentation):
     return sources
 
 
-def respond(message, sessions):
+def respond(message, sessions, activity_summary=None):
     """Answer about voice and tapping using only the caller-scoped session rows.
 
     The caller must pass only the authenticated user's sessions. This module
@@ -390,12 +390,19 @@ def respond(message, sessions):
             "Distinguish personal baseline changes from population model training "
             "reference values. If context is missing, say so. Keep answers concise "
             "and cite relevant source titles or PDF page numbers in prose."
+            "Use the supplied today's recording activity summary to answer "
+            "questions about whether the user recorded today and how many "
+            "voice or tapping sessions they completed. Treat these counts "
+            "as authoritative. Do not guess when information is unavailable. "
         ),
 
         "input": (
             "User question:\n" + message[:2000]
+            + "\n\nToday's recording activity (calculated from the "
+            "authenticated user's complete database history):\n"
+            + json.dumps(activity_summary or {}, allow_nan=False)
             + "\n\nAuthenticated user's aggregate session context "
-            "(identifiers, dates, raw audio, and raw tap events omitted):\n"
+            "(identifiers, raw audio, and raw tap events omitted):\n"
             + json.dumps(session_context, allow_nan=False)
             + "\n\nRetrieved documentation:\n"
             + (retrieved_context or "No matching documentation excerpts were retrieved.")
