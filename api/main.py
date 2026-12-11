@@ -391,6 +391,7 @@ async def chat(
         )
 
         activity_summary = build_activity_summary(session)
+        print("CHAT ACTIVITY SUMMARY:", activity_summary)
         
         result = await run_in_threadpool(
             agent_respond,
