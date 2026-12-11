@@ -222,7 +222,7 @@ def _finite_number(value):
 
 
 def _session_features(session):
-    """Extract finite numeric measurements without including identifiers or timestamps."""
+    """Extract numeric measurements from a session."""
 
     features = session.get("features") or session.get("measurements")
 
@@ -233,7 +233,6 @@ def _session_features(session):
             if isinstance(key, str) and _finite_number(value)
         }
 
-    # Support tapping measurements stored in individual database columns.
     excluded = {
         "id", "user_id", "session_id", "recorded_at",
         "created_at", "completed_at", "timestamp", "date",
@@ -288,10 +287,7 @@ def _session_context(sessions):
         if not rows:
             continue
 
-        # The caller supplies sessions in chronological order.
         baseline = rows[0]["features"]
-
-        # Retain the first valid session and latest 11 sessions.
         selected = rows if len(rows) <= 12 else [rows[0], *rows[-11:]]
 
         for index, row in enumerate(selected, start=1):
@@ -311,7 +307,6 @@ def _session_context(sessions):
                 "change_from_first_session": deltas,
             }
 
-            # Private voice estimate remains available internally only.
             if modality == "voice" and _finite_number(row["estimate"]):
                 record["exploratory_voice_survey_subtotal"] = float(
                     row["estimate"]
@@ -320,7 +315,6 @@ def _session_context(sessions):
             context.append(record)
 
     return context
-
 
 def _sources(documentation):
     sources = []
