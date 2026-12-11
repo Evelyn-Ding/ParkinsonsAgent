@@ -400,11 +400,10 @@ def respond(message, sessions):
             "estimate, simply explain that numerical predicted scores are not "
             "displayed in this application and offer to discuss the qualitative "
             "voice measurements instead. "
-
-            "Do not produce or imply a tapping severity prediction when no validated "
-            "tapping model is supplied. Do not diagnose, infer disease progression, "
-            "or recommend medication or treatment changes. "
-
+            " For tapping sessions, the available measurements are tap_count, "
+            "rhythm_consistency, mean_interval_ms, and accuracy_pct. "
+            "Explain these as descriptive task measurements, not validated "
+            "clinical severity scores. "
             "Distinguish personal baseline changes from population model training "
             "reference values. If context is missing, say so. Keep answers concise "
             "and cite relevant source titles or PDF page numbers in prose."
