@@ -212,15 +212,6 @@ def retrieve_documentation(query, docs_dir=DEFAULT_DOCS, limit=6):
 def _finite_number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
-        modality = str(session.get("modality", session.get("session_type", "voice"))).casefold()
-        if modality not in grouped:
-            continue
-        features = _session_features(session)
-        if not features:
-            continue
-        grouped[modality].append((features, session.get("estimated_subtotal")))
-
-
 def _session_features(session):
     """Extract numeric measurements from a session."""
 
